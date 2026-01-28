@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Repair Hero | English Time Game</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --error-color: #e74c3c;
+            --bg-color: #f4f7f6;
+            --clock-border: #2c3e50;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+
+        #game-container {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 550px;
+            width: 90%;
+            border: 4px solid var(--primary-color);
+        }
+
+        h1 { color: var(--primary-color); margin-bottom: 0.2rem; font-size: 2.2rem; }
+        p { color: #666; margin-bottom: 1.5rem; font-size: 1.1rem; }
+        
+        .score-board { 
+            font-size: 1.5rem; 
+            margin-bottom: 1rem; 
+            background: #eee;
+            padding: 5px 20px;
+            border-radius: 50px;
+            display: inline-block;
+        }
+
+        /* Clock Styling */
+        .clock {
+            width: 250px;
+            height: 250px;
+            border: 12px solid var(--clock-border);
+            border-radius: 50%;
+            margin: 20px auto;
+            position: relative;
+            background: white;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.1);
+        }
+
+        .clock::after {
+            content: '';
+            width: 14px;
+            height: 14px;
+            background: var(--clock-border);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom;
+            border-radius: 10px;
+            z-index: 5;
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .hour-hand {
+            width: 8px;
+            height: 65px;
+            background: var(--clock-border);
+            margin-left: -4px;
+        }
+
+        .minute-hand {
+            width: 5px;
+            height: 100px;
+            background: var(--error-color);
+            margin-left: -2.5px;
+        }
+
+        /* Numbers Container */
+        .number {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.3rem;
+            box-sizing: border-box;
+            color: #2c3e50;
+            padding: 10px; /* Distance from border */
+        }
+
+        /* Options Buttons */
+        .options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 25px;
+        }
+
+        button {
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: 3px solid var(--primary-color);
+            background: white;
+            color: var(--primary-color);
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: var(--primary-color);
+            color: white;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 10px rgba(74, 144, 226, 0.3);
+        }
+
+        #feedback {
+            margin-top: 20px;
+            height: 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .correct { color: var(--success-color); animation: bounce 0.5s; }
+        .wrong { color: var(--error-color); }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <h1>Time Repair Hero</h1>
+        <p>Fix the clock by choosing the correct time!</p>
+        
+        <div class="score-board">Score: <span id="score">0</span></div>
+
+        <div class="clock" id="clock-face">
+            <div id="hour" class="hand hour-hand"></div>
+            <div id="minute" class="hand minute-hand"></div>
+            </div>
+
+        <div id="feedback"></div>
+        <div class="options" id="options"></div>
+    </div>
+
+    <script>
+        const clockFace = document.getElementById('clock-face');
+        const hourHand = document.getElementById('hour');
+        const minuteHand = document.getElementById('minute');
+        const optionsContainer = document.getElementById('options');
+        const feedbackDisplay = document.getElementById('feedback');
+        const scoreDisplay = document.getElementById('score');
+
+        let score = 0;
+        let correctAnswer = "";
+
+        // 1. Generate Numbers 1-12
+        function createClockNumbers() {
+            for (let i = 1; i <= 12; i++) {
+                const numberDiv = document.createElement('div');
+                numberDiv.className = 'number';
+                
+                // Rotation logic: each hour is 30 degrees (360/12)
+                const rotation = i * 30;
+                numberDiv.style.transform = `rotate(${rotation}deg)`;
+                
+                // Create a span to hold the number and rotate it back 
+                // so the text remains upright
+                const numberSpan = document.createElement('span');
+                numberSpan.textContent = i;
+                numberSpan.style.display = 'inline-block';
+                numberSpan.style.transform = `rotate(-${rotation}deg)`;
+                
+                numberDiv.appendChild(numberSpan);
+                clockFace.appendChild(numberDiv);
+            }
+        }
+
+        const timeTypes = [
+            { name: "o'clock", minute: 0 },
+            { name: "a quarter past", minute: 15 },
+            { name: "half past", minute: 30 },
+            { name: "a quarter to", minute: 45 }
+        ];
+
+        function nextQuestion() {
+            feedbackDisplay.textContent = "";
+            const randomHour = Math.floor(Math.random() * 12) + 1;
+            const randomType = timeTypes[Math.floor(Math.random() * timeTypes.length)];
+            
+            const mDeg = (randomType.minute / 60) * 360;
+            // Precise hour hand movement: 30 deg per hour + offset based on minutes
+            const hDeg = (randomHour % 12) * 30 + (randomType.minute / 60) * 30;
+
+            minuteHand.style.transform = `rotate(${mDeg}deg)`;
+            hourHand.style.transform = `rotate(${hDeg}deg)`;
+
+            if (randomType.name === "a quarter to") {
+                let nextHr = randomHour === 12 ? 1 : randomHour + 1;
+                correctAnswer = `a quarter to ${nextHr}`;
+            } else if (randomType.name === "o'clock") {
+                correctAnswer = `${randomHour} o'clock`;
+            } else {
+                correctAnswer = `${randomType.name} ${randomHour}`;
+            }
+
+            generateOptions(randomHour, randomType);
+        }
+
+        function generateOptions(currentHr, currentType) {
+            optionsContainer.innerHTML = "";
+            let choices = [correctAnswer];
+
+            while (choices.length < 4) {
+                let fakeHr = Math.floor(Math.random() * 12) + 1;
+                let fakeType = timeTypes[Math.floor(Math.random() * timeTypes.length)];
+                let fakeAns = "";
+
+                if (fakeType.name === "a quarter to") {
+                    let fNext = fakeHr === 12 ? 1 : fakeHr + 1;
+                    fakeAns = `a quarter to ${fNext}`;
+                } else if (fakeType.name === "o'clock") {
+                    fakeAns = `${fakeHr} o'clock`;
+                } else {
+                    fakeAns = `${fakeType.name} ${fakeHr}`;
+                }
+
+                if (!choices.includes(fakeAns)) choices.push(fakeAns);
+            }
+
+            choices.sort(() => Math.random() - 0.5);
+
+            choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.textContent = choice;
+                btn.onclick = () => checkAnswer(choice);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected) {
+            if (selected === correctAnswer) {
+                score += 10;
+                feedbackDisplay.textContent = "Great job! Time fixed! ✨";
+                feedbackDisplay.className = "correct";
+                scoreDisplay.textContent = score;
+                
+                const buttons = optionsContainer.getElementsByTagName('button');
+                for(let b of buttons) b.style.pointerEvents = "none";
+                
+                setTimeout(nextQuestion, 1500);
+            } else {
+                feedbackDisplay.textContent = "Oops! Try again!";
+                feedbackDisplay.className = "wrong";
+            }
+        }
+
+        // Initialize Game
+        createClockNumbers();
+        nextQuestion();
+    </script>
+</body>
+</html>
